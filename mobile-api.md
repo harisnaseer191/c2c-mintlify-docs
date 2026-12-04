@@ -392,14 +392,17 @@ No transaction ID and no IBAN digits are asked for. The member **confirms** when
 arrives from that account, or **rejects** if it does not. The customer reports nothing after paying: the checkout
 page no longer has an "I have sent the payment" button, so the order stays `AwaitingCustomerPayment` until the member
 decides. It does not expire with the checkout link, but it is **auto-rejected** when it is still open after the admin's
-*Auto-reject open deposits after* time (Admin portal → Settings → Order Rules, default 60 minutes after `assignedAt`;
-0 turns it off): it becomes `Rejected` with `cancellationReason` `Auto-rejected: not completed within 60 minutes of
-assignment.`, the member receives `OrderExpired`, and the merchant is told it failed. If the payment arrives after that,
+*Auto-reject open deposits after* time (Admin portal → Settings → Order Rules, default 60 minutes after the order's
+`createdAt`, not its `assignedAt`; 0 turns it off): it becomes `Rejected` with `cancellationReason` `Auto-rejected: not
+completed within 60 minutes of creation.`, the member receives `OrderExpired`, and the merchant is told it failed. If the payment arrives after that,
 the member completes it as a [rejected deposit](#complete-rejected-deposit). `AwaitingMemberConfirmation` and the
 `OrderSubmitted` event remain for an order whose payment was reported as sent (now only when an administrator sets that
 status): the same two actions and the same auto-reject time apply. Such an order has no confirmation deadline
 (`expiresAt` is `null`): it waits for its member until the auto-reject time and is never escalated to `ManualReview`
-for running out of time. With auto-reject set to 0 it waits until the member or an administrator decides.
+for running out of time. With auto-reject set to 0 it waits until the member or an administrator decides. When an
+administrator puts a deposit back in progress, its auto-reject time restarts from that change (the reason then ends
+`of being reopened by an administrator.`); a deposit assigned before the time moved to `createdAt` still counts from
+its assignment (`of assignment.`).
 
 `TransactionIdDigits` (the last digits of a transaction ID, in `customerSubmittedTxnRef`) and `PayerIbanLastFour` (the
 last 4 digits of the customer's Easypaisa IBAN, in `payerIdentifier`) only appear on orders created before this
@@ -778,7 +781,7 @@ Once an account has been shown the order never moves — the customer may alread
 confirm or reject it even after going offline. The member confirms when the payment arrives from the customer's
 account, or rejects it if the payment does not arrive. It never expires with the checkout link, and `expiresAt` is
 `null`: the checkout link keeps working for the customer, and the order stays with the member until they decide or the
-admin's auto-reject time (default 60 minutes after assignment) rejects it.
+admin's auto-reject time (default 60 minutes after the order was created) rejects it.
 
 **Going offline.** Only online members with Collections enabled are assigned new orders. Online / Collections
 change **only** through `PATCH /api/member/availability` (or an admin) — closing the app, losing the network or

@@ -500,6 +500,7 @@
           "AwaitingCustomerPayment",
           "AwaitingMemberConfirmation",
           "AwaitingMemberPayout",
+          "AwaitingBankPayout",
           "ManualReview",
           "Completed",
           "Rejected",
@@ -652,7 +653,15 @@
               "null"
             ],
             "maxLength": 200,
-            "description": "Withdrawals: the name the customer's account is held in, shown to the member who pays it. Only accepted together with customerAccountNumber."
+            "description": "Withdrawals: the name the customer's account is held in, shown to the member who pays it. Only accepted together with customerAccountNumber. For BankAccount: the account title, sent together with customerAccountNumber and customerBankName."
+          },
+          "customerBankName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "BankAccount withdrawals only: the customer's bank, for example Meezan Bank. Send customerAccountNumber (8 to 34 letters and digits), customerAccountName and customerBankName together, or none of them for the customer to enter on the hosted page. A BankAccount withdrawal is PKR only and is paid by C2C by bank transfer (status AwaitingBankPayout, no member)."
           },
           "callbackUrl": {
             "type": [

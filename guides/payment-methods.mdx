@@ -103,14 +103,14 @@ A `BankAccount` deposit has a limit of its own, like every other method. An amou
 
 ### Withdrawals (payout)
 
-A withdrawal's limit is set by the provider of the customer's wallet.
+A withdrawal's limit is set by the provider of the customer's wallet. A `BankAccount` withdrawal has a limit of its own.
 
 | Provider | `walletType` | Minimum (PKR) | Maximum (PKR) |
 |----------|--------------|---------------|---------------|
 | Easypaisa | `Easypaisa`, `EasypaisaTillID` | 500 | 50,000 |
 | JazzCash | `JazzCash` | 500 | 50,000 |
 
-A `BankAccount` withdrawal has no amount limit.
+A `BankAccount` withdrawal has no amount limit unless C2C sets a minimum or maximum for it. A limit C2C sets applies to orders accepted after the change, and an amount outside it is refused with `422`, `order.amountOutOfRange` and a message such as `BankAccount withdrawals must be between 500 and 50,000 PKR. The requested amount is 499 PKR.`
 
 ### When an amount is outside the limit
 
@@ -134,6 +134,8 @@ On the [hosted payment page](/guides/hosted-payment-page) a customer who chooses
 
 A withdrawal's `walletType` must be one of `JazzCash`, `Easypaisa`, `EasypaisaTillID` or `BankAccount`, and its amount must be within the [limit of the customer's provider](#withdrawals-payout).
 
+A `BankAccount` withdrawal is paid by C2C with a manual bank transfer, not by a member, and is **PKR only**. Send the account number or IBAN, the account title and the bank name (`customerAccountNumber`, `customerAccountName`, `customerBankName`) together, or none of them for the customer to enter on the hosted page. See [Bank withdrawals](/api-reference/endpoints/create-withdrawal#bank-withdrawals).
+
 `JazzCashTillID`, `JazzCashQR` and `EasypaisaQR` are deposit-only. A withdrawal on one of them is rejected with `400`:
 
 ```json
@@ -155,7 +157,7 @@ Your fee rules are configured by C2C per order type and method. A new method tha
 - A rule for `JazzCash` also prices `JazzCashTillID` and `JazzCashQR` deposits.
 - A rule for `Easypaisa` also prices `EasypaisaQR` deposits.
 - `EasypaisaTillID` keeps its own rules. It isn't priced by the `Easypaisa` rule.
-- `BankAccount` keeps its own rules too. It isn't priced by the rule of the wallet the customer pays from.
+- `BankAccount` keeps its own rules too. It isn't priced by the rule of the wallet the customer pays from. A bank withdrawal uses the `BankAccount` withdrawal rule.
 
 Among your account's rules, one for the exact method takes precedence over the provider's rule. The fee is fixed when the order is accepted and re-quoted only if the customer pays with a different method than you requested.
 

@@ -1,14 +1,14 @@
 ---
 title: "C2C Merchant API"
-description: "Accept deposits and send withdrawals through Pakistani mobile wallets, without integrating with each wallet provider yourself."
+description: "Accept deposits and send withdrawals through Pakistani mobile wallets and bank accounts, without integrating with each provider yourself."
 ---
 
 ## What C2C does
 
-C2C connects your platform to a network of **verified members** who hold JazzCash and Easypaisa accounts (account numbers, Till IDs and QR codes) and bank accounts. For every order, C2C assigns an available member with a matching account:
+C2C connects your platform to a network of **verified members** who hold JazzCash and Easypaisa accounts (account numbers, Till IDs and QR codes) and bank accounts. Except for bank withdrawals, C2C assigns an available member with a matching account:
 
 - **Deposits:** your customer pays the member's account through a C2C-hosted payment page. The member confirms receipt, and your merchant wallet is credited.
-- **Withdrawals:** the member pays your customer's account. When the payout is confirmed, your merchant wallet is debited.
+- **Withdrawals:** the member pays your customer's wallet account. For a `BankAccount` withdrawal, C2C makes the bank transfer itself, without a member or a promised payout time. On completion, your merchant wallet is debited by the amount plus its fee.
 
 Your backend talks to one API, and C2C handles member assignment, payment instructions, confirmation and settlement to your merchant wallet.
 
@@ -46,7 +46,7 @@ flowchart LR
     Collect payments through the hosted payment page
   </Card>
   <Card title="Withdrawal flow" icon="arrow-up-from-line" href="/guides/withdrawal-flow">
-    Pay customers out to their own wallet
+    Pay customers out to their own wallet or bank account
   </Card>
   <Card title="Payment methods" icon="credit-card" href="/guides/payment-methods">
     The seven deposit methods and the `walletType` for each
@@ -68,8 +68,8 @@ flowchart LR
 | **Request signing** | MD5 `signature` field in the body. Always enforced for deposits and withdrawals. |
 | **Idempotency** | `Idempotency-Key` header required on order creation |
 | **Payment methods** | JazzCash and Easypaisa, each by account number, Till ID or QR code, and bank account (paid by bank transfer from a JazzCash or Easypaisa wallet) for deposits; JazzCash, Easypaisa, Easypaisa Till ID and bank account for withdrawals (enabled per merchant). See [Payment methods](/guides/payment-methods). |
-| **Amount limits** | Per order and payment method: deposits 1,000 to 50,000 PKR by wallet account number and 300 to 50,000 PKR by Till ID, QR code or bank account; withdrawals 500 to 50,000 PKR to Easypaisa or JazzCash. See [Amount limits](/guides/payment-methods#amount-limits). |
-| **Currencies** | PKR (default), INR, BDT |
+| **Amount limits** | Per order and payment method: deposits 1,000 to 50,000 PKR by wallet account number and 300 to 50,000 PKR by Till ID, QR code or bank account; withdrawals 500 to 50,000 PKR to Easypaisa or JazzCash. Bank withdrawals: no limit unless C2C sets one. See [Amount limits](/guides/payment-methods#amount-limits). |
+| **Currencies** | PKR (default), INR, BDT; bank withdrawals are PKR only. |
 | **Notifications** | Webhooks `order.completed` / `order.failed` + status polling |
 | **Rate limits** | None on the Merchant API |
 

@@ -1,18 +1,28 @@
 ---
 title: "Withdrawal Flow"
-description: "How a C2C withdrawal pays your customer out through a verified member."
+description: "How a C2C withdrawal pays your customer out: through a verified member, or by bank transfer for bank accounts."
 ---
 
 ## Overview
 
-A withdrawal pays money **to** your customer. C2C assigns a member who sends the payout from their own account to the customer's account. When the member confirms, C2C debits your merchant wallet by the **amount plus fee**.
+A withdrawal pays money **to** your customer. C2C assigns a member who sends the payout from their own account to the customer's account. When the member confirms, C2C debits your merchant wallet by the **amount plus fee**. A withdrawal to a bank account works differently: C2C makes the transfer itself (see [Bank withdrawals](#bank-withdrawals)).
 
 You choose where the customer's receiving account comes from:
 
-- **You supply it** (`customerAccountNumber`) when you create the order. The customer doesn't need to visit any page.
+- **You supply it** (`customerAccountNumber`; for a bank account also `customerAccountName` and `customerBankName`) when you create the order. The customer doesn't need to visit any page.
 - **The customer supplies it.** Create the order without `customerAccountNumber` and redirect the customer to the returned `paymentPageUrl`: the [hosted page](/guides/hosted-payment-page#withdrawals) collects their wallet account number and account holder name, then shows the payout's progress.
 
 A payout is always sent within one provider: a JazzCash customer is paid from a member's JazzCash account, an Easypaisa customer from a member's Easypaisa account. C2C therefore assigns the withdrawal only to a member who has an approved account with the customer's provider. This is handled by C2C and doesn't change anything in your integration, but it is why `walletType` must be the wallet the customer really holds.
+
+## Bank withdrawals
+
+To pay a customer's bank account, create the withdrawal with `walletType` `BankAccount` in `PKR`. C2C pays it with a manual bank transfer: no member is assigned, and no payout time is promised.
+
+- Send the **account number or IBAN** (`customerAccountNumber`, 8 to 34 letters and digits), the **account title** (`customerAccountName`, the account holder's name) and the **bank name** (`customerBankName`, for example `Meezan Bank`) together, or none of them and let the customer enter them on the hosted page. Sending only some of them is rejected with `400`.
+- With the details known, the order is `AwaitingBankPayout` (stage `Awaiting`) until C2C completes it (`Completed`, `order.completed`) or rejects it (`Rejected`, `order.failed`). It has no timeout, and its amount + fee stays reserved while it waits.
+- All three bank fields are signed like every other field. See [Create Withdrawal Order](/api-reference/endpoints/create-withdrawal#bank-withdrawals) for a signed example.
+
+The rest of this page describes withdrawals paid by a member.
 
 ## Flow diagram
 
@@ -47,10 +57,10 @@ Call [Create Withdrawal Order](/api-reference/endpoints/create-withdrawal) with:
 
 - `orderType: "Withdrawal"`
 - `walletType`: the customer's receiving wallet or account type. One of `JazzCash`, `Easypaisa`, `EasypaisaTillID`, `BankAccount`; the other [payment methods](/guides/payment-methods) are deposit-only and rejected with `400`.
-- `customerAccountNumber`: where to send the money (optional: leave it out to have the customer enter it on the hosted page), and optionally `customerAccountName`, the name the account is held in
+- `customerAccountNumber`: where to send the money (optional: leave it out to have the customer enter it on the hosted page), and optionally `customerAccountName`, the name the account is held in (for `BankAccount`, see [Bank withdrawals](#bank-withdrawals))
 - `amount`, within the [limit of the customer's provider](/guides/payment-methods#amount-limits): 500 to 50,000 PKR for an Easypaisa or a JazzCash wallet. Outside it the order is refused with `422` and the code `order.amountOutOfRange`.
 - optional `currency`, `merchantOrderRef`, `callbackUrl`, `maxRetryCount`
-- a unique `Idempotency-Key` and a valid `signature` field. Withdrawals are always signature-enforced, and the signature covers the account number and amount, so they can't be changed in transit.
+- a unique `Idempotency-Key` and a valid `signature` field. Withdrawals are always signature-enforced, and the signature covers the account number, account name, bank name and amount, so they can't be changed in transit.
 
 C2C runs the same checks as for deposits: API key, signature, validation, active account, IP whitelist, payment method enabled, amount within the limit, and a `merchantOrderRef` that isn't already used by a payout in progress or completed (`409`). It also runs the **funding check**: your available balance must cover this payout and every payout in progress, including fees. The fee is fixed when the order is accepted; later fee-rule changes apply to new orders only.
 
@@ -72,6 +82,8 @@ If the member cannot complete the payout normally — the account details are wr
 | What happens | Status | Webhook | Your wallet |
 |--------------|--------|---------|-------------|
 | Member confirms the payout | `Completed` | `order.completed` | − (amount + fee) |
+| C2C completes a bank withdrawal (`AwaitingBankPayout`) | `Completed` | `order.completed` | − (amount + fee) |
+| C2C rejects a bank withdrawal | `Rejected` | `order.failed` | unchanged, reservation released |
 | Member rejects the order | `Rejected` | `order.failed` | unchanged |
 | Payout window (60 min by default) passes, retries left | stays `AwaitingMemberPayout`, reassigned to another member | none | unchanged |
 | Payout window passes, `maxRetryCount` reached | `ManualReview` | none until resolved | unchanged until resolved |
@@ -169,4 +181,5 @@ def pay_out(payout) -> None:
 - **`Rejected` is final:** no money was sent and your wallet isn't debited, so you can create a new withdrawal with a new key if appropriate.
 - **`Awaiting` is in progress, not failed.** Don't resubmit the payout; it's assigned automatically or ends `CancelledTimeout` after 120 minutes.
 - **One live order per `merchantOrderRef`.** You can reuse a reference only after its earlier payout failed.
-- **Reconcile** orders that stay in `Awaiting`, `AwaitingMemberPayout` or `ManualReview` longer than expected.
+- **`AwaitingBankPayout` is in progress, not failed.** Don't resubmit a bank payout while it waits.
+- **Reconcile** orders that stay in `Awaiting`, `AwaitingBankPayout`, `AwaitingMemberPayout` or `ManualReview` longer than expected.

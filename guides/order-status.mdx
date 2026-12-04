@@ -64,7 +64,7 @@ A deposit goes straight from `Assigned` to `Completed`: the member's confirmatio
     |--------|-----------|-------------|
     | `Queued` | Deposit | The customer to open the payment page and submit the account they pay from. No member is assigned yet. See [Payment methods](/guides/payment-methods#what-the-customer-submits). |
     | `Awaiting` | Both | An eligible member. Deposit: only for about 10 seconds after the customer submitted their account, while a member is looked for; it then becomes `AwaitingCustomerPayment` or fails with `CancelledTimeout`. Withdrawal: assigned automatically as soon as a member is available — or, when you created it without `customerAccountNumber`, waiting first for the customer to enter their account on the hosted page. |
-    | `AwaitingCustomerPayment` | Deposit | A member is assigned and the page shows where to pay. Waiting for the customer's payment to arrive and the member to confirm it. If it is not completed within 60 minutes of assignment (set by C2C), it is rejected automatically (`Rejected`). |
+    | `AwaitingCustomerPayment` | Deposit | A member is assigned and the page shows where to pay. Waiting for the customer's payment to arrive and the member to confirm it. If it is not completed within 60 minutes of the order being created (set by C2C; counted from creation, not from when the member was assigned), it is rejected automatically (`Rejected`). |
     | `AwaitingMemberConfirmation` | Deposit | The payment was reported as sent. Waiting for the member to verify that it arrived. The page no longer reports payments, so an order reaches this status only when C2C operations set it. The same 60-minute automatic rejection applies. |
     | `AwaitingBankPayout` | Bank withdrawal | C2C to make a manual bank transfer. Stage `Awaiting`; no member, no timeout and no promised payout time. Its amount + fee stays reserved. |
     | `AwaitingMemberPayout` | Non-bank withdrawal | Member to send and confirm the payout |
@@ -79,8 +79,8 @@ A deposit goes straight from `Assigned` to `Completed`: the member's confirmatio
   <Tab title="Final: not completed">
     | Status | Meaning |
     |--------|---------|
-    | `Rejected` | The member rejected the order, C2C rejected a bank withdrawal, or a deposit was not completed within 60 minutes of being assigned to a member and was rejected automatically. Deposit: the member reports that the payment did not arrive. An automatic rejection has the `reason` `Auto-rejected: not completed within 60 minutes of assignment.` If the payment arrives late, the member can still complete the deposit (within 72 hours by default): it becomes `Completed` and you receive `order.completed`. |
-    | `Expired` | Deposit checkout link (30 minutes) expired before the customer submitted their account. A deposit whose account was shown never expires. |
+    | `Rejected` | The member rejected the order, C2C rejected a bank withdrawal, or a deposit was not completed within 60 minutes of being created and was rejected automatically. Deposit: the member reports that the payment did not arrive. An automatic rejection has the `reason` `Auto-rejected: not completed within 60 minutes of creation.` If C2C operations put a deposit back in progress, its time restarts from that change and the `reason` ends `of being reopened by an administrator.` If the payment arrives late, the member can still complete the deposit (within 72 hours by default): it becomes `Completed` and you receive `order.completed`. |
+    | `Expired` | Deposit checkout link (10 minutes) expired before the customer submitted their account. A deposit whose account was shown never expires. |
     | `CancelledTimeout` | No member could be assigned in time. Deposit: none became available within about 10 seconds of the customer submitting their account. Withdrawal: none within 120 minutes, or the customer didn't enter their account within 30 minutes. The `reason` is `Failed to assign the order to a member. Please check with support.` when no member could be assigned. |
     | `Cancelled` | Cancelled by C2C or the member |
     | `CancelledAuto` | Cancelled automatically by the system |
@@ -100,7 +100,7 @@ Use both mechanisms:
 
 | Phase | Interval |
 |-------|----------|
-| Customer is on the payment page (first ~30 minutes of a deposit) | every 5–10 s |
+| Customer is on the payment page (first ~10 minutes of a deposit) | every 5–10 s |
 | `Awaiting` withdrawal (up to 120 minutes) | every 1–2 min |
 | Waiting for member confirmation or payout | every 30–60 s |
 | `ManualReview` | every 10–15 min |

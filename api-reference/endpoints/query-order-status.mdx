@@ -83,11 +83,11 @@ Lookups are scoped to your merchant account, not to an API key: any of your acti
       <Expandable title="properties">
         <ResponseField name="stage" type="string">Same as the top-level `stage`.</ResponseField>
         <ResponseField name="createdAt" type="string">When the order was accepted.</ResponseField>
-        <ResponseField name="awaitingAt" type="string | null">When the order started waiting for an eligible member (`null` if a member was assigned at creation, which only happens for withdrawals).</ResponseField>
-        <ResponseField name="assignedAt" type="string | null">When a member was assigned. Deposit: after the customer submitted the account they pay from on the payment page.</ResponseField>
-        <ResponseField name="sentAt" type="string | null">Deposit: when the member confirmed that the payment arrived, the same timestamp as `approvedAt` and `completedAt`. For an order that was in `AwaitingMemberConfirmation`, when its payment was reported as sent. Withdrawal: when the member sent the payout.</ResponseField>
-        <ResponseField name="approvedAt" type="string | null">When the member approved the order.</ResponseField>
-        <ResponseField name="rejectedAt" type="string | null">When the member rejected the order.</ResponseField>
+        <ResponseField name="awaitingAt" type="string | null">When the order entered stage `Awaiting`, including `AwaitingBankPayout` for a bank withdrawal. `null` if that stage was not reached.</ResponseField>
+        <ResponseField name="assignedAt" type="string | null">When a member was assigned; never set for a `BankAccount` withdrawal. Deposit: after the customer submitted the account they pay from on the payment page.</ResponseField>
+        <ResponseField name="sentAt" type="string | null">Deposit: when the member confirmed that the payment arrived, the same timestamp as `approvedAt` and `completedAt`. For an order that was in `AwaitingMemberConfirmation`, when its payment was reported as sent. Withdrawal: when the member sent the payout, or C2C completed the manual bank payout.</ResponseField>
+        <ResponseField name="approvedAt" type="string | null">When the order was approved, by C2C for bank withdrawals or a member for other methods.</ResponseField>
+        <ResponseField name="rejectedAt" type="string | null">When the order was rejected, by C2C for bank withdrawals or a member for other methods.</ResponseField>
         <ResponseField name="completedAt" type="string | null">When the order settled.</ResponseField>
         <ResponseField name="failedAt" type="string | null">When the order ended without settlement.</ResponseField>
       </Expandable>
@@ -251,6 +251,37 @@ get_order_status(merchant_order_ref="INV-10045")
 }
 ```
 
+```json 200 Awaiting bank payout
+{
+  "data": {
+    "orderId": "d1926af5-053d-4b39-a73b-c82f0d9af656",
+    "orderReference": "ORD-20261008120621-a7b8",
+    "status": "AwaitingBankPayout",
+    "isVerifiedByBot": false,
+    "amount": 2000,
+    "queuedAt": "2026-10-08T12:06:21.114502Z",
+    "confirmedAt": null,
+    "cancelledAt": null,
+    "merchantOrderRef": "PAYOUT-20018",
+    "orderType": "Withdrawal",
+    "currency": "PKR",
+    "fee": 40,
+    "stage": "Awaiting",
+    "lifecycle": {
+      "stage": "Awaiting",
+      "createdAt": "2026-10-08T12:06:21.114502Z",
+      "awaitingAt": "2026-10-08T12:06:21.114502Z",
+      "assignedAt": null,
+      "sentAt": null,
+      "approvedAt": null,
+      "rejectedAt": null,
+      "completedAt": null,
+      "failedAt": null
+    }
+  }
+}
+```
+
 ```json 404 Not Found
 {
   "error": "Order not found."
@@ -260,16 +291,19 @@ get_order_status(merchant_order_ref="INV-10045")
 
 ## Status values
 
+A `BankAccount` withdrawal whose bank details are known reports `status: "AwaitingBankPayout"` and `stage: "Awaiting"` until C2C completes or rejects it. No member is assigned and no payout time is promised; its amount + fee stays reserved meanwhile. One created without bank details is `Awaiting` until the customer enters them on the hosted page.
+
 | Status | Applies to | Meaning | Final? |
 |--------|-----------|---------|--------|
 | `Queued` | Deposit | Created; **no member is assigned yet** (stage `Awaiting`). The customer hasn't opened the payment page, or hasn't submitted the account they pay from. If they haven't before the checkout link expires (30 minutes), it ends `Expired`. | No |
 | `Awaiting` | Both | Waiting for an eligible member. Deposit: the customer submitted their account and a member is being looked for, for at most about 10 seconds; it then becomes `AwaitingCustomerPayment`, or ends `CancelledTimeout` if nobody became available. Withdrawal: assigned automatically as soon as a member is available, or `CancelledTimeout` after 120 minutes. A withdrawal created without `customerAccountNumber` first waits here for the customer to enter their account on the hosted page (`CancelledTimeout` if they haven't within 30 minutes). | No |
 | `AwaitingCustomerPayment` | Deposit | A member is assigned and the payment page shows the account number, Till ID, QR code or bank account to pay (stage `Assigned`). Waiting for the customer's payment to arrive and the member to confirm it. It doesn't expire: the customer may already have paid, so it stays until the member confirms or rejects it. | No |
 | `AwaitingMemberConfirmation` | Deposit | The payment was reported as sent, and the member is verifying receipt (stage `Sent`). The payment page no longer reports payments, so an order reaches this status only when C2C operations set it. It no longer expires with the checkout link; if the member doesn't decide in time it moves to `ManualReview`. | No |
-| `AwaitingMemberPayout` | Withdrawal | Waiting for the member to send the payout. | No |
+| `AwaitingBankPayout` | `BankAccount` withdrawal | Waiting for C2C to make the bank transfer. Stage `Awaiting`; no member is assigned and there is no timeout. | No |
+| `AwaitingMemberPayout` | Withdrawal (not `BankAccount`) | Waiting for the member to send the payout. | No |
 | `ManualReview` | Both | Escalated to C2C operations, for example a member confirmation or payout window passed, or the member reported that a payout could not be completed normally. Resolved by C2C to `Completed` or `Cancelled`, which sends `order.completed` or `order.failed`. Stage `Sent` if the customer had already paid, otherwise `Assigned`. | No |
 | `Completed` | Both | **Success.** Funds received (deposit) or paid out (withdrawal). | **Yes, success** |
-| `Rejected` | Both | The member rejected the order. Deposit: the member reports that the payment did not arrive. | **Yes, failed** |
+| `Rejected` | Both | The member rejected the order, or C2C rejected a bank withdrawal. Deposit: the member reports that the payment did not arrive. | **Yes, failed** |
 | `Expired` | Deposit | The checkout link (30 minutes) expired before the customer submitted their account, including when they never opened it. A deposit whose account was shown never expires. | **Yes, failed** |
 | `CancelledTimeout` | Both | No member could be assigned in time. Deposit: none became available within about 10 seconds of the customer submitting their account. Withdrawal: an `Awaiting` order timed out (no member within 120 minutes, or the customer didn't enter their account within 30 minutes). When no member could be assigned, the `order.failed` webhook carries the `reason` `Failed to assign the order to a member. Please check with support.` | **Yes, failed** |
 | `Cancelled` | Both | Cancelled by C2C or the member. | **Yes, failed** |

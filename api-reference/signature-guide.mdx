@@ -13,6 +13,8 @@ The signature is a field named `signature` **inside the JSON request body**.
   Your **signing secret** (`sksec_...`) is issued together with your API key and is shown **only once**. Each API key has its own signing secret. Sign a request with the secret that belongs to the API key in that request's `C2C-API-Key` header.
 </Info>
 
+For bank withdrawals, include `customerBankName` in the signature when supplied, alongside `customerAccountNumber` and `customerAccountName`. Sign the exact values you send, before C2C normalizes bank details. Do not add a bank name after signing. Bank name is also part of the [Idempotency-Key terms](/api-reference/idempotency).
+
 ## Which endpoints require a signature
 
 Signatures are required on requests that move money. Read-only requests are authenticated by your API key alone.

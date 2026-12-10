@@ -5,10 +5,10 @@ description: "Accept deposits and send withdrawals through Pakistani mobile wall
 
 ## What C2C does
 
-C2C connects your platform to a network of **verified members** who hold JazzCash and Easypaisa accounts (account numbers, Till IDs and QR codes) and bank accounts. Except for bank withdrawals, C2C assigns an available member with a matching account:
+C2C connects your platform to a network of **verified members** who hold JazzCash and Easypaisa accounts (account numbers, Till IDs and QR codes) and bank accounts. C2C assigns an available member with a matching account:
 
 - **Deposits:** your customer pays the member's account through a C2C-hosted payment page. The member confirms receipt, and your merchant wallet is credited.
-- **Withdrawals:** the member pays your customer's wallet account. For a `BankAccount` withdrawal, C2C makes the bank transfer itself, without a member or a promised payout time. On completion, your merchant wallet is debited by the amount plus its fee.
+- **Withdrawals:** your customer is paid out to their wallet, Till ID or bank account. On completion, your merchant wallet is debited by the amount plus its fee.
 
 Your backend talks to one API, and C2C handles member assignment, payment instructions, confirmation and settlement to your merchant wallet.
 

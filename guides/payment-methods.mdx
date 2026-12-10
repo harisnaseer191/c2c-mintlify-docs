@@ -134,7 +134,7 @@ On the [hosted payment page](/guides/hosted-payment-page) a customer who chooses
 
 A withdrawal's `walletType` must be one of `JazzCash`, `Easypaisa`, `EasypaisaTillID` or `BankAccount`, and its amount must be within the [limit of the customer's provider](#withdrawals-payout).
 
-A `BankAccount` withdrawal is paid by C2C with a manual bank transfer, not by a member, and is **PKR only**. Send the account number or IBAN, the account title and the bank name (`customerAccountNumber`, `customerAccountName`, `customerBankName`) together, or none of them for the customer to enter on the hosted page. See [Bank withdrawals](/api-reference/endpoints/create-withdrawal#bank-withdrawals).
+A `BankAccount` withdrawal pays the customer's bank account and is **PKR only**. Send the account number or IBAN, the account title and the bank name (`customerAccountNumber`, `customerAccountName`, `customerBankName`) together, or none of them for the customer to enter on the hosted page. See [Bank withdrawals](/api-reference/endpoints/create-withdrawal#bank-withdrawals).
 
 `JazzCashTillID`, `JazzCashQR` and `EasypaisaQR` are deposit-only. A withdrawal on one of them is rejected with `400`:
 

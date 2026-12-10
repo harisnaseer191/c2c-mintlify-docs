@@ -32,16 +32,16 @@ Awaiting → Assigned → Sent → Approved / Rejected → Completed / Failed
 
 | Stage | Meaning |
 |-------|---------|
-| `Awaiting` | Accepted, no member assigned yet. Deposit: the customer hasn't submitted the account they pay from, or a member is being looked for. Withdrawal: waiting for an eligible member on non-bank methods, for customer details, or for C2C to pay a bank withdrawal (`AwaitingBankPayout`, no member and no timeout). |
-| `Assigned` | A member has the order. Deposit: the customer has been shown where to pay, and the payment isn't confirmed yet. Withdrawal: the payout hasn't been sent yet. |
+| `Awaiting` | Accepted, no member assigned yet. Deposit: the customer hasn't submitted the account they pay from, or a member is being looked for. Withdrawal: waiting for an eligible member, or for the customer's details. |
+| `Assigned` | The order is assigned. Deposit: a member has it, the customer has been shown where to pay, and the payment isn't confirmed yet. Withdrawal: assigned for payout (`AwaitingMemberPayout`), and the payout hasn't been sent yet. |
 | `Sent` | Deposit: the payment arrived. This is recorded when the member confirms it, so a new deposit doesn't rest in this stage. Withdrawal: the member sent the payout. |
-| `Approved` / `Rejected` | The member's decision, or C2C's decision on a bank withdrawal |
+| `Approved` / `Rejected` | The decision on the order |
 | `Completed` | Settled: your merchant wallet was credited (deposit) or debited (withdrawal) |
 | `Failed` | Final without settlement |
 
 | Status | Stage |
 |--------|-------|
-| `AwaitingBankPayout`, `Awaiting`, and `Queued` while no member is assigned (every new deposit starts here) | `Awaiting` |
+| `Awaiting`, and `Queued` while no member is assigned (every new deposit starts here) | `Awaiting` |
 | `AwaitingCustomerPayment`, `AwaitingMemberPayout` (and `Queued` on deposits created before this release, which had a member from creation, and legacy `Assigned`, `Frozen`) | `Assigned` |
 | `AwaitingMemberConfirmation` | `Sent` |
 | `ManualReview` | `Sent` if the customer had already paid, otherwise `Assigned` |
@@ -50,10 +50,14 @@ Awaiting → Assigned → Sent → Approved / Rejected → Completed / Failed
 
 With today's processing, approval and rejection happen in the same step as completion or failure, so the current stage is normally one of the other five. The `lifecycle` timestamps (`awaitingAt`, `assignedAt`, `sentAt`, `approvedAt`, `rejectedAt`, `completedAt`, `failedAt`) still record each step, or are `null` if it wasn't reached.
 
-A deposit goes straight from `Assigned` to `Completed`: the member's confirmation is the only step, and `sentAt`, `approvedAt` and `completedAt` share one timestamp. The same holds for a member-paid withdrawal, where the member's single confirmation covers all three. Bank withdrawals move from `AwaitingBankPayout` (stage `Awaiting`) to `Completed` or `Rejected` (stage `Failed`) without a member-assignment stage. The exception is a deposit in `AwaitingMemberConfirmation`: it passes through `Sent` first, and `sentAt` is the time its payment was reported.
+A deposit goes straight from `Assigned` to `Completed`: the member's confirmation is the only step, and `sentAt`, `approvedAt` and `completedAt` share one timestamp. The same holds for a withdrawal, where the single payout confirmation covers all three. The exception is a deposit in `AwaitingMemberConfirmation`: it passes through `Sent` first, and `sentAt` is the time its payment was reported.
 
 <Warning>
-  **Changed behaviour for deposits.** `Queued` used to mean that a member was already assigned (stage `Assigned`), and `Awaiting` that none was available. A new deposit is now always created as `Queued` with stage `Awaiting` and **no member**. It is `Awaiting` only for the few seconds in which a member is looked for after the customer submitted their account, and it has a member from `AwaitingCustomerPayment` on. The stages keep their meaning: `Awaiting` is "no member yet", `Assigned` is "a member has the order". `AwaitingBankPayout` also reports stage `Awaiting`, but no member is ever assigned to it.
+  **Changed behaviour for deposits.** `Queued` used to mean that a member was already assigned (stage `Assigned`), and `Awaiting` that none was available. A new deposit is now always created as `Queued` with stage `Awaiting` and **no member**. It is `Awaiting` only for the few seconds in which a member is looked for after the customer submitted their account, and it has a member from `AwaitingCustomerPayment` on. The stages keep their meaning: `Awaiting` is "no member yet", `Assigned` is "a member has the order".
+</Warning>
+
+<Warning>
+  **Changed behaviour.** A `BankAccount` withdrawal waiting for its payout used to report `status: "AwaitingBankPayout"` with stage `Awaiting`. It now reports `AwaitingMemberPayout` with stage `Assigned`, like every withdrawal waiting for its payout, in the order-creation response, the [status query](/api-reference/endpoints/query-order-status) and the merchant portal. `AwaitingBankPayout` is no longer returned. Handle it as in progress if your integration already maps it.
 </Warning>
 
 ## Statuses
@@ -66,8 +70,7 @@ A deposit goes straight from `Assigned` to `Completed`: the member's confirmatio
     | `Awaiting` | Both | An eligible member. Deposit: only for about 10 seconds after the customer submitted their account, while a member is looked for; it then becomes `AwaitingCustomerPayment` or fails with `CancelledTimeout`. Withdrawal: assigned automatically as soon as a member is available — or, when you created it without `customerAccountNumber`, waiting first for the customer to enter their account on the hosted page. |
     | `AwaitingCustomerPayment` | Deposit | A member is assigned and the page shows where to pay. Waiting for the customer's payment to arrive and the member to confirm it. If it is not completed within 60 minutes of the order being created (set by C2C; counted from creation, not from when the member was assigned), it is rejected automatically (`Rejected`). |
     | `AwaitingMemberConfirmation` | Deposit | The payment was reported as sent. Waiting for the member to verify that it arrived. The page no longer reports payments, so an order reaches this status only when C2C operations set it. The same 60-minute automatic rejection applies. |
-    | `AwaitingBankPayout` | Bank withdrawal | C2C to make a manual bank transfer. Stage `Awaiting`; no member, no timeout and no promised payout time. Its amount + fee stays reserved. |
-    | `AwaitingMemberPayout` | Non-bank withdrawal | Member to send and confirm the payout |
+    | `AwaitingMemberPayout` | Withdrawal | The payout to be sent and confirmed, for every withdrawal method including `BankAccount`. Its amount + fee stays reserved. |
     | `ManualReview` | Both | C2C operations to resolve the order |
   </Tab>
   <Tab title="Final: success">
@@ -79,7 +82,7 @@ A deposit goes straight from `Assigned` to `Completed`: the member's confirmatio
   <Tab title="Final: not completed">
     | Status | Meaning |
     |--------|---------|
-    | `Rejected` | The member rejected the order, C2C rejected a bank withdrawal, or a deposit was not completed within 60 minutes of being created and was rejected automatically. Deposit: the member reports that the payment did not arrive. An automatic rejection has the `reason` `Auto-rejected: not completed within 60 minutes of creation.` If C2C operations put a deposit back in progress, its time restarts from that change and the `reason` ends `of being reopened by an administrator.` If the payment arrives late, the member can still complete the deposit (within 72 hours by default): it becomes `Completed` and you receive `order.completed`. |
+    | `Rejected` | The order was rejected (a withdrawal that could not be paid out, a deposit the member reports as not received), or a deposit was not completed within 60 minutes of being created and was rejected automatically. Deposit: the member reports that the payment did not arrive. An automatic rejection has the `reason` `Auto-rejected: not completed within 60 minutes of creation.` If C2C operations put a deposit back in progress, its time restarts from that change and the `reason` ends `of being reopened by an administrator.` If the payment arrives late, the member can still complete the deposit (within 72 hours by default): it becomes `Completed` and you receive `order.completed`. |
     | `Expired` | Deposit checkout link (10 minutes) expired before the customer submitted their account. A deposit whose account was shown never expires. |
     | `CancelledTimeout` | No member could be assigned in time. Deposit: none became available within about 10 seconds of the customer submitting their account. Withdrawal: none within 120 minutes, or the customer didn't enter their account within 30 minutes. The `reason` is `Failed to assign the order to a member. Please check with support.` when no member could be assigned. |
     | `Cancelled` | Cancelled by C2C or the member |

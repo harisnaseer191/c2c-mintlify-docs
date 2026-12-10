@@ -6,15 +6,15 @@ description: "Create a withdrawal order that pays your customer out to their own
 
 ## Overview
 
-Creates a **withdrawal**: money is sent to your customer's account. For a wallet or Till ID (`JazzCash`, `Easypaisa`, `EasypaisaTillID`), a C2C member sends it from their own account. For a bank account (`BankAccount`), C2C makes the bank transfer itself: no member is assigned. When the payout completes, the amount plus fees is debited from your merchant wallet.
+Creates a **withdrawal**: money is sent to your customer's wallet, Till ID or bank account (`JazzCash`, `Easypaisa`, `EasypaisaTillID`, `BankAccount`). When the payout completes, the amount plus fees is debited from your merchant wallet.
 
-Before creating the order, C2C checks that your merchant wallet can fund it (see [Funding check](#funding-check)). A bank withdrawal with its bank details starts in `AwaitingBankPayout` (see [Bank withdrawals](#bank-withdrawals)). For the other methods, if a member is available, they're assigned immediately and the order starts in `AwaitingMemberPayout`. Otherwise the order is still **accepted** with status `Awaiting` and assigned automatically as soon as a member becomes available (see [Awaiting withdrawals](#awaiting-withdrawals)). See the [Withdrawal flow](/guides/withdrawal-flow) for the full lifecycle.
+Before creating the order, C2C checks that your merchant wallet can fund it (see [Funding check](#funding-check)). A bank withdrawal with its bank details starts in `AwaitingMemberPayout` (see [Bank withdrawals](#bank-withdrawals)). For the other methods, if a member is available, they're assigned immediately and the order starts in `AwaitingMemberPayout`. Otherwise the order is still **accepted** with status `Awaiting` and assigned automatically as soon as a member becomes available (see [Awaiting withdrawals](#awaiting-withdrawals)). See the [Withdrawal flow](/guides/withdrawal-flow) for the full lifecycle.
 
 You can give the customer's receiving account in two ways:
 
 | You send | What happens |
 |----------|--------------|
-| `customerAccountNumber` (and optionally `customerAccountName`; for `BankAccount`, `customerAccountName` and `customerBankName` are required with it) | The account is part of the signed request. A member is assigned straight away (a bank withdrawal goes to C2C's bank payout queue instead); you don't need to redirect the customer anywhere. |
+| `customerAccountNumber` (and optionally `customerAccountName`; for `BankAccount`, `customerAccountName` and `customerBankName` are required with it) | The account is part of the signed request. The order is assigned for payout straight away; you don't need to redirect the customer anywhere. |
 | No `customerAccountNumber` | The order is accepted as `Awaiting` and **no member is assigned yet**. Redirect the customer to `paymentPageUrl`: the [hosted page](/guides/hosted-payment-page#withdrawals) asks them for their wallet account number and account holder name (for `BankAccount`: the account title, bank name and account number or IBAN). A member is assigned as soon as they submit it. See [Collecting the account on the hosted page](#collecting-the-account-on-the-hosted-page). |
 
 | | |
@@ -56,7 +56,7 @@ You can give the customer's receiving account in two ways:
 </ParamField>
 
 <ParamField body="walletType" type="string" required>
-  The type of the customer's receiving account. Always send it: it decides who pays the customer and how. For `BankAccount`, C2C pays by bank transfer (see [Bank withdrawals](#bank-withdrawals)). For the other methods, C2C assigns a member who can pay out to it: a payout is sent within one provider, so a JazzCash customer is paid by a member with a JazzCash account and an Easypaisa customer by a member with an Easypaisa account. The wallet type is fixed by the order: on the hosted page the customer enters an account of this type and cannot choose another.
+  The type of the customer's receiving account. Always send it: it decides how the customer is paid. For `BankAccount`, see [Bank withdrawals](#bank-withdrawals). For the other methods, C2C assigns a member who can pay out to it: a payout is sent within one provider, so a JazzCash customer is paid by a member with a JazzCash account and an Easypaisa customer by a member with an Easypaisa account. The wallet type is fixed by the order: on the hosted page the customer enters an account of this type and cannot choose another.
 
   One of `JazzCash`, `Easypaisa`, `EasypaisaTillID`, `BankAccount`. The earlier name `TillID` is no longer accepted: send `EasypaisaTillID`.
 
@@ -141,7 +141,7 @@ You can give the customer's receiving account in two ways:
       C2C's unique order ID. Store it for [status queries](/api-reference/endpoints/query-order-status) and webhook matching.
     </ResponseField>
     <ResponseField name="status" type="string">
-      Initial status: `AwaitingBankPayout` for a bank withdrawal sent with its bank details, `AwaitingMemberPayout` when a member was assigned, or `Awaiting` when no eligible member was available yet or the customer still has to enter their account on the hosted page.
+      Initial status: `AwaitingMemberPayout` when the order was assigned for payout (a bank withdrawal sent with its bank details always is), or `Awaiting` when no eligible member was available yet or the customer still has to enter their account on the hosted page.
     </ResponseField>
     <ResponseField name="stage" type="string">
       Lifecycle stage: `Assigned` or `Awaiting` for a new withdrawal. See [Lifecycle stages](/guides/order-status#lifecycle-stages).
@@ -249,10 +249,10 @@ order_id = response.json()["data"]["orderId"]
   "data": {
     "orderId": "d1926af5-053d-4b39-a73b-c82f0d9af656",
     "paymentPageUrl": "https://<payment-page-host>/pay?order_id=d1926af5-053d-4b39-a73b-c82f0d9af656&expires=1791462081&signature=Pq7...",
-    "status": "AwaitingBankPayout",
+    "status": "AwaitingMemberPayout",
     "orderReference": "ORD-20261008120621-a7b8",
     "expiresAt": "2026-10-08T12:21:21.717975Z",
-    "stage": "Awaiting",
+    "stage": "Assigned",
     "merchantOrderRef": "PAYOUT-20018"
   }
 }
@@ -375,21 +375,21 @@ The reserve of a withdrawal is released the moment the order finishes:
 
 | The withdrawal… | Its reserved amount + fee… |
 |-----------------|----------------------------|
-| is accepted (`Awaiting`, `AwaitingBankPayout`, `AwaitingMemberPayout`) or under review (`ManualReview`) | stays in `reservedBalance` |
+| is accepted (`Awaiting`, `AwaitingMemberPayout`) or under review (`ManualReview`) | stays in `reservedBalance` |
 | completes (`Completed`) | is **debited** from your wallet: it leaves `reservedBalance` and `availableBalance` does not change |
 | fails (`Rejected`, `Cancelled`, `CancelledTimeout`, `Expired`) | is **returned**: it leaves `reservedBalance` and goes back to `availableBalance` |
 
 Otherwise the request fails with `422 Insufficient merchant balance: …`, and no order is created. When other withdrawals are in progress the message also says how much they reserve. Top up your wallet, or wait for in-progress payouts to finish, then retry. You can reuse the same `Idempotency-Key`, because rejected requests don't consume it.
 
-Fees come from the fee rules C2C configures for your account. The fee is **fixed when the order is accepted**; later fee-rule changes apply to new orders only. A bank withdrawal uses the fee rule for `BankAccount` withdrawals. The **amount + fee** is debited when the member confirms the payout (for a bank withdrawal, when C2C completes the transfer), and returns to your available balance if the payout fails. Check balances with [Query wallet balance](/api-reference/endpoints/query-balance).
+Fees come from the fee rules C2C configures for your account. The fee is **fixed when the order is accepted**; later fee-rule changes apply to new orders only. A bank withdrawal uses the fee rule for `BankAccount` withdrawals. The **amount + fee** is debited when the payout is confirmed, and returns to your available balance if the payout fails. Check balances with [Query wallet balance](/api-reference/endpoints/query-balance).
 
 ## Bank withdrawals
 
-A `BankAccount` withdrawal is paid by C2C with a manual bank transfer. No member is assigned, and C2C doesn't promise a payout time.
+A `BankAccount` withdrawal pays the customer's bank account, in PKR only.
 
 1. Send `walletType` `BankAccount`, `currency` `PKR`, and either all three bank details (`customerAccountNumber`, `customerAccountName`, `customerBankName`) or none of them. With none, redirect the customer to `paymentPageUrl` to enter them (see [Collecting the account on the hosted page](#collecting-the-account-on-the-hosted-page)).
-2. Once the bank details are known, the order is `AwaitingBankPayout` (stage `Awaiting`). It has no timeout, and no webhook is sent while it waits. Its **amount + fee stays reserved** against your balance. Don't create a second payout for it.
-3. C2C makes the transfer and completes the order (`Completed`, `order.completed` webhook), and your wallet is debited by the amount + fee. If C2C can't pay it, the order is `Rejected` and you receive `order.failed`; the reservation is released and nothing is debited. The `reason` is text for humans, for example `Invalid account details`, `Account title does not match` or `Bank refused the transfer`; don't branch on it.
+2. Once the bank details are known, the order is `AwaitingMemberPayout` (stage `Assigned`), like every withdrawal waiting for its payout. No webhook is sent while it waits. Its **amount + fee stays reserved** against your balance. Don't create a second payout for it.
+3. When it is paid out, the order is `Completed` (`order.completed` webhook), and your wallet is debited by the amount + fee. If it can't be paid, the order is `Rejected` and you receive `order.failed`; the reservation is released and nothing is debited. The `reason` is text for humans, for example `Invalid account details`, `Account title does not match` or `Bank refused the transfer`; don't branch on it.
 
 Request body, signed with the [Signature Generation Guide](/api-reference/signature-guide)'s example secret:
 
@@ -407,6 +407,10 @@ amount=2000&callbackurl=https://merchant.example.com/webhooks/c2c&currency=PKR&c
   `customerAccountName` is the account **title** (the account holder's name), and the bank goes in `customerBankName`. Don't leave out `walletType`: a withdrawal must name its method.
 </Warning>
 
+<Warning>
+  **Changed behaviour.** A bank withdrawal waiting for its payout used to report `status: "AwaitingBankPayout"` with stage `Awaiting`. It now reports `AwaitingMemberPayout` with stage `Assigned`, and its `lifecycle.assignedAt` is set. `AwaitingBankPayout` is no longer returned.
+</Warning>
+
 ## Awaiting withdrawals
 
 
@@ -421,7 +425,7 @@ When you create a withdrawal **without** `customerAccountNumber`:
 
 1. The order is accepted as `Awaiting`. Its amount + fee is reserved against your balance like any other withdrawal, but no member is assigned yet.
 2. Redirect the customer to `paymentPageUrl`. The page shows the amount and your name, and asks for the **wallet account number** and the **account holder name** (for `BankAccount`: the **account title**, **bank name** and **account number or IBAN**). The wallet type is the `walletType` of the order; the amount cannot be changed.
-3. When the customer submits, C2C stores the account. A bank withdrawal moves to `AwaitingBankPayout`. Otherwise C2C assigns a member (`AwaitingMemberPayout`), or keeps the order `Awaiting` until a member is available (the 120-minute window starts then).
+3. When the customer submits, C2C stores the account and assigns the order for payout (`AwaitingMemberPayout`), or keeps the order `Awaiting` until a member is available (the 120-minute window starts then).
 4. The submitted account is final: it cannot be changed from the page afterwards. Submitting the same details twice has no further effect.
 
 If the customer doesn't submit their account before `expiresAt` (10 minutes), the order ends `CancelledTimeout`, the reservation is released and you receive an `order.failed` webhook (`reason`: `The customer did not provide their withdrawal account in time`). Create a new order to try again.
@@ -434,9 +438,6 @@ Awaiting (no account yet) ──customer submits account──▶ AwaitingMember
 
 Awaiting ──member available──▶ AwaitingMemberPayout
    └──no member within 120 min──▶ CancelledTimeout (order.failed webhook)
-
-AwaitingBankPayout ──C2C completes the bank transfer──▶ Completed (order.completed webhook)
-   └──C2C rejects it──────────────────────▶ Rejected  (order.failed webhook)
 
 AwaitingMemberPayout ──member confirms payout──▶ Completed      (order.completed webhook)
         │

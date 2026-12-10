@@ -36,8 +36,8 @@ An order can send more than one event. Every time a final order changes again, y
 
 | `eventType` | Sent when | `status` in payload |
 |-------------|-----------|---------------------|
-| `order.completed` | The order settled: the member confirmed receipt of a deposit or the payout of a non-bank withdrawal, C2C completed a manual bank withdrawal, or C2C operations resolved the order as confirmed. **Safe to fulfil.** | `Completed` (or legacy `Confirmed`) |
-| `order.failed` | The order ended without settlement: the member rejected it, C2C rejected a bank withdrawal, a deposit was not completed within 60 minutes of being created (rejected automatically), the checkout link expired, no member could be assigned in time, or it was cancelled (by C2C operations or automatically) | `Rejected`, `Expired`, `CancelledTimeout`, `Cancelled` or `CancelledAuto` |
+| `order.completed` | The order settled: the member confirmed receipt of a deposit, a withdrawal was paid out, or C2C operations resolved the order as confirmed. **Safe to fulfil.** | `Completed` (or legacy `Confirmed`) |
+| `order.failed` | The order ended without settlement: the order was rejected, a deposit was not completed within 60 minutes of being created (rejected automatically), the checkout link expired, no member could be assigned in time, or it was cancelled (by C2C operations or automatically) | `Rejected`, `Expired`, `CancelledTimeout`, `Cancelled` or `CancelledAuto` |
 
 Example `reason` values on `order.failed`: `Checkout expired before payment`, `Failed to assign the order to a member. Please check with support.` (no member could be assigned: within about 10 seconds of the customer submitting their account for a deposit, within 120 minutes for a withdrawal), the member's rejection reason, or the resolution note from C2C operations.
 
@@ -55,7 +55,7 @@ Example `reason` values on `order.failed`: `Checkout expired before payment`, `F
 
 ### Bank withdrawal outcomes
 
-A `BankAccount` withdrawal waits in `AwaitingBankPayout` (stage `Awaiting`) with no webhook until C2C completes it (`order.completed`, your wallet is debited by the amount + fee) or rejects it (`order.failed`, the reservation is released and nothing is debited). C2C promises no payout time.
+A `BankAccount` withdrawal waits in `AwaitingMemberPayout` (stage `Assigned`), like every withdrawal waiting for its payout, with no webhook until it is paid out (`order.completed`, your wallet is debited by the amount + fee) or rejected (`order.failed`, the reservation is released and nothing is debited).
 
 The `reason` of a rejected bank withdrawal is text such as `Invalid account details`, `Account title does not match` or `Bank refused the transfer`, or free text from C2C. Don't branch on its wording; use `status`.
 

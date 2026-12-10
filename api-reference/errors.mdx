@@ -68,7 +68,7 @@ The API uses standard HTTP status codes. The body format depends on which layer 
 
 | Status | Meaning | Retry? |
 |--------|---------|--------|
-| `200` | Success. For order creation, also returned when an `Idempotency-Key` replay finds the existing order, and whether or not a member is available: a deposit is always accepted as `Queued`, and a non-bank withdrawal with no member available yet is accepted as `Awaiting`. A `BankAccount` withdrawal with its bank details is accepted as `AwaitingBankPayout` (stage `Awaiting`), without a member or timeout. | – |
+| `200` | Success. For order creation, also returned when an `Idempotency-Key` replay finds the existing order, and whether or not a member is available: a deposit is always accepted as `Queued`, and a withdrawal that can't be assigned for payout yet is accepted as `Awaiting`. A `BankAccount` withdrawal with its bank details is accepted as `AwaitingMemberPayout` (stage `Assigned`). | – |
 | `400` | Invalid request: validation failed (including amount precision), malformed JSON, unknown enum value, missing `Idempotency-Key`, or a status query without an order ID or `merchantOrderRef` | No. Fix the request first. |
 | `401` | API key missing or invalid (empty body), **or** request signature rejected (`code` in body) | No. Fix the credentials or signature. For `SIGNATURE_REPLAYED`, retry with the original `Idempotency-Key`. |
 | `403` | Merchant account not active, or caller IP not in your whitelist | No. Contact C2C. |

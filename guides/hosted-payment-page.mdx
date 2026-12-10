@@ -176,7 +176,7 @@ For a [withdrawal](/api-reference/endpoints/create-withdrawal) the page works th
     The wallet provider is the order's `walletType` and the amount is the order's `amount`; the customer can change neither. They must submit before the link expires (10 minutes), otherwise the order ends `CancelledTimeout`.
   </Step>
   <Step title="Processing">
-    After submitting — or immediately, when you sent the account yourself — the page shows that the withdrawal is being processed (for a `BankAccount` withdrawal, by C2C rather than a member), with the wallet, the account (all but the last 4 digits hidden) and the account holder name. It updates by itself. Reloading the page returns here; the submitted account cannot be edited, and submitting the same details again has no effect.
+    After submitting — or immediately, when you sent the account yourself — the page shows that the withdrawal is being processed, with the wallet, the account (all but the last 4 digits hidden) and the account holder name. It updates by itself. Reloading the page returns here; the submitted account cannot be edited, and submitting the same details again has no effect.
   </Step>
   <Step title="Outcome">
     When the payout has been sent (by the member, or by C2C for a bank withdrawal) the page shows **Withdrawal sent**. If the withdrawal is rejected, cancelled or expires it shows that no payment was sent. If you set `successUrl` / `failureUrl`, the customer is then returned to your site.

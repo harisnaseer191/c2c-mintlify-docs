@@ -500,7 +500,6 @@
           "AwaitingCustomerPayment",
           "AwaitingMemberConfirmation",
           "AwaitingMemberPayout",
-          "AwaitingBankPayout",
           "ManualReview",
           "Completed",
           "Rejected",
@@ -512,7 +511,7 @@
           "Frozen",
           "Confirmed"
         ],
-        "description": "Final success: Completed (legacy Confirmed). Final failure: Rejected, Expired, CancelledTimeout, Cancelled, CancelledAuto. Others are in progress. Deposit path: Queued (created; the customer has not submitted the account they pay from; no member assigned) → Awaiting (only while a member is looked for, at most about 10 seconds) → AwaitingCustomerPayment (member assigned and account shown; waiting for the payment to arrive and the member to confirm it) → Completed (the member confirms that the payment arrived). AwaitingMemberConfirmation (the payment was reported as sent; the member is verifying it) comes before Completed only when C2C operations set it: the hosted page no longer reports payments. Deposit failures: CancelledTimeout (no member could be assigned within the 10 seconds), Expired (the checkout link expired before the customer started; once the account is shown a deposit never expires, because the customer may already have paid), Rejected (the member reports that the payment did not arrive). An order in AwaitingMemberConfirmation no longer expires with the checkout link; it moves to ManualReview if the member does not decide in time. Withdrawal: Awaiting = accepted, waiting for an eligible member or for the customer's account; AwaitingMemberPayout = member assigned."
+        "description": "Final success: Completed (legacy Confirmed). Final failure: Rejected, Expired, CancelledTimeout, Cancelled, CancelledAuto. Others are in progress. Deposit path: Queued (created; the customer has not submitted the account they pay from; no member assigned) → Awaiting (only while a member is looked for, at most about 10 seconds) → AwaitingCustomerPayment (member assigned and account shown; waiting for the payment to arrive and the member to confirm it) → Completed (the member confirms that the payment arrived). AwaitingMemberConfirmation (the payment was reported as sent; the member is verifying it) comes before Completed only when C2C operations set it: the hosted page no longer reports payments. Deposit failures: CancelledTimeout (no member could be assigned within the 10 seconds), Expired (the checkout link expired before the customer started; once the account is shown a deposit never expires, because the customer may already have paid), Rejected (the member reports that the payment did not arrive). An order in AwaitingMemberConfirmation no longer expires with the checkout link; it moves to ManualReview if the member does not decide in time. Withdrawal: Awaiting = accepted, waiting for an eligible member or for the customer's account; AwaitingMemberPayout = assigned for payout, waiting for it to be sent (every withdrawal method, BankAccount included)."
       },
       "OrderStage": {
         "type": "string",
@@ -661,7 +660,7 @@
               "null"
             ],
             "maxLength": 100,
-            "description": "BankAccount withdrawals only: the customer's bank, for example Meezan Bank. Send customerAccountNumber (8 to 34 letters and digits), customerAccountName and customerBankName together, or none of them for the customer to enter on the hosted page. A BankAccount withdrawal is PKR only and is paid by C2C by bank transfer (status AwaitingBankPayout, no member)."
+            "description": "BankAccount withdrawals only: the customer's bank, for example Meezan Bank. Send customerAccountNumber (8 to 34 letters and digits), customerAccountName and customerBankName together, or none of them for the customer to enter on the hosted page. A BankAccount withdrawal is PKR only."
           },
           "callbackUrl": {
             "type": [
@@ -740,7 +739,7 @@
           },
           "status": {
             "$ref": "#/components/schemas/OrderStatus",
-            "description": "Initial status. Deposit: always Queued (no member assigned yet). Withdrawal: AwaitingMemberPayout when a member was assigned, or Awaiting when no eligible member was available yet or the customer still has to enter their account on the hosted page."
+            "description": "Initial status. Deposit: always Queued (no member assigned yet). Withdrawal: AwaitingMemberPayout when it was assigned for payout (always, for a BankAccount withdrawal sent with its bank details), or Awaiting when no eligible member was available yet or the customer still has to enter their account on the hosted page."
           },
           "orderReference": {
             "type": "string",

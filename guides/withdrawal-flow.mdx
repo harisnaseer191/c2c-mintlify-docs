@@ -1,11 +1,11 @@
 ---
 title: "Withdrawal Flow"
-description: "How a C2C withdrawal pays your customer out: through a verified member, or by bank transfer for bank accounts."
+description: "How a C2C withdrawal pays your customer out, to a wallet, Till ID or bank account."
 ---
 
 ## Overview
 
-A withdrawal pays money **to** your customer. C2C assigns a member who sends the payout from their own account to the customer's account. When the member confirms, C2C debits your merchant wallet by the **amount plus fee**. A withdrawal to a bank account works differently: C2C makes the transfer itself (see [Bank withdrawals](#bank-withdrawals)).
+A withdrawal pays money **to** your customer. C2C assigns a member who sends the payout from their own account to the customer's account. When the member confirms, C2C debits your merchant wallet by the **amount plus fee**. A withdrawal to a bank account follows the same statuses; see [Bank withdrawals](#bank-withdrawals) for what it needs.
 
 You choose where the customer's receiving account comes from:
 
@@ -16,13 +16,17 @@ A payout is always sent within one provider: a JazzCash customer is paid from a 
 
 ## Bank withdrawals
 
-To pay a customer's bank account, create the withdrawal with `walletType` `BankAccount` in `PKR`. C2C pays it with a manual bank transfer: no member is assigned, and no payout time is promised.
+To pay a customer's bank account, create the withdrawal with `walletType` `BankAccount` in `PKR`.
 
 - Send the **account number or IBAN** (`customerAccountNumber`, 8 to 34 letters and digits), the **account title** (`customerAccountName`, the account holder's name) and the **bank name** (`customerBankName`, for example `Meezan Bank`) together, or none of them and let the customer enter them on the hosted page. Sending only some of them is rejected with `400`.
-- With the details known, the order is `AwaitingBankPayout` (stage `Awaiting`) until C2C completes it (`Completed`, `order.completed`) or rejects it (`Rejected`, `order.failed`). It has no timeout, and its amount + fee stays reserved while it waits.
+- With the details known, the order is `AwaitingMemberPayout` (stage `Assigned`) until it is paid out (`Completed`, `order.completed`) or rejected (`Rejected`, `order.failed`). Its amount + fee stays reserved while it waits.
 - All three bank fields are signed like every other field. See [Create Withdrawal Order](/api-reference/endpoints/create-withdrawal#bank-withdrawals) for a signed example.
 
-The rest of this page describes withdrawals paid by a member.
+<Warning>
+  **Changed behaviour.** A `BankAccount` withdrawal waiting for its payout used to report `status: "AwaitingBankPayout"` with stage `Awaiting`. It now reports `AwaitingMemberPayout` with stage `Assigned`, like every withdrawal waiting for its payout, in the order-creation response, the [status query](/api-reference/endpoints/query-order-status) and the merchant portal. `AwaitingBankPayout` is no longer returned. Handle it as in progress if your integration already maps it.
+</Warning>
+
+The rest of this page describes withdrawals to a wallet or Till ID.
 
 ## Flow diagram
 
@@ -82,8 +86,8 @@ If the member cannot complete the payout normally — the account details are wr
 | What happens | Status | Webhook | Your wallet |
 |--------------|--------|---------|-------------|
 | Member confirms the payout | `Completed` | `order.completed` | − (amount + fee) |
-| C2C completes a bank withdrawal (`AwaitingBankPayout`) | `Completed` | `order.completed` | − (amount + fee) |
-| C2C rejects a bank withdrawal | `Rejected` | `order.failed` | unchanged, reservation released |
+| A bank withdrawal is paid out | `Completed` | `order.completed` | − (amount + fee) |
+| A bank withdrawal is rejected | `Rejected` | `order.failed` | unchanged, reservation released |
 | Member rejects the order | `Rejected` | `order.failed` | unchanged |
 | Payout window (60 min by default) passes, retries left | stays `AwaitingMemberPayout`, reassigned to another member | none | unchanged |
 | Payout window passes, `maxRetryCount` reached | `ManualReview` | none until resolved | unchanged until resolved |
@@ -181,5 +185,5 @@ def pay_out(payout) -> None:
 - **`Rejected` is final:** no money was sent and your wallet isn't debited, so you can create a new withdrawal with a new key if appropriate.
 - **`Awaiting` is in progress, not failed.** Don't resubmit the payout; it's assigned automatically or ends `CancelledTimeout` after 120 minutes.
 - **One live order per `merchantOrderRef`.** You can reuse a reference only after its earlier payout failed.
-- **`AwaitingBankPayout` is in progress, not failed.** Don't resubmit a bank payout while it waits.
-- **Reconcile** orders that stay in `Awaiting`, `AwaitingBankPayout`, `AwaitingMemberPayout` or `ManualReview` longer than expected.
+- **`AwaitingMemberPayout` is in progress, not failed,** for bank withdrawals too. Don't resubmit a payout while it waits.
+- **Reconcile** orders that stay in `Awaiting`, `AwaitingMemberPayout` or `ManualReview` longer than expected.

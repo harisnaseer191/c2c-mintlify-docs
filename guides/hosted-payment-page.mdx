@@ -122,13 +122,26 @@ The page shows:
 
 The page shows:
 
-- The member's **QR code** to scan.
-- **Save QR**, to save the code as an image. The saved copy has the order amount printed above the code (for example `Amount to pay` / `PKR 5,000.00`), so the amount is still there when the code is scanned later from the gallery. The page itself shows the code as the member uploaded it.
+- The member's **QR code** to scan. It is either the code as the member uploaded it, or a **dynamic QR code** (see below).
+- **Save QR**, to save the code as an image. The saved copy is the same code with the order amount printed above it (for example `Amount to pay` / `PKR 5,000.00`), so the amount is still there when the code is scanned later from the gallery.
 - The **Open JazzCash Wallet** or **Open Easypaisa Wallet** button, beside **Save QR** (see [Opening the wallet app](#opening-the-wallet-app)).
 - **How to pay?**, which opens a guidance picture.
 - **Within 1 minute, money will reach your balance.**
 
 The customer scans the code in their JazzCash or Easypaisa app, or loads the saved image there, and pays exactly the order amount.
+
+#### Dynamic QR codes
+
+C2C can switch dynamic QR codes on per method (`JazzCashQR`, `EasypaisaQR`). Nothing changes in your integration: the order, the page link, the statuses and the webhooks are the same.
+
+While it is on for the method:
+
+- The code carries the **order amount**. After the scan, the customer's wallet app fills the amount in, so they check it instead of typing it. The page says so in place of its amount warning.
+- The account the code pays into is the member's own, exactly as in the uploaded code.
+- The code can carry an **expiry**: the time the order is rejected if it is still unpaid (see [Order status](/guides/order-status)). The page shows that time (for example `This code works until 3:55 PM.`), the saved copy prints it under the amount (`Pay before 3:55 PM, 11 Dec`), and the wallet app refuses the code after it.
+- **Save QR** saves the dynamic code, so a code paid later from the gallery still carries the amount and the expiry.
+
+A member code that cannot be turned into a dynamic one (for example an order amount with paisa) is shown as uploaded, and the customer enters the amount as before.
 
 ### Bank account
 

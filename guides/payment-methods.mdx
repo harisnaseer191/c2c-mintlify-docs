@@ -85,18 +85,20 @@ Only after they submit it does C2C assign a member and show that member's accoun
 
 ## Amount limits
 
-Every order must be for an amount within the limit of its payment method. A limit applies to one order, and both ends are included: a `JazzCash` deposit of exactly `1000` or exactly `50000` is accepted.
+Every order must be for an amount within the limit of its payment method. A limit applies to one order, and both ends are included: a `JazzCash` deposit of exactly `100` or exactly `50000` is accepted.
+
+C2C sets these limits and can change them, so read them as the values in force today rather than as a fixed contract. A change applies to orders accepted after it. The tables below show the current limits.
 
 ### Deposits (pay-in)
 
 | `walletType` | Minimum (PKR) | Maximum (PKR) |
 |--------------|---------------|---------------|
-| `Easypaisa` | 1,000 | 50,000 |
-| `EasypaisaTillID` | 300 | 50,000 |
-| `EasypaisaQR` | 300 | 50,000 |
-| `JazzCash` | 1,000 | 50,000 |
-| `JazzCashTillID` | 300 | 50,000 |
-| `JazzCashQR` | 300 | 50,000 |
+| `Easypaisa` | 100 | 50,000 |
+| `EasypaisaTillID` | 100 | 50,000 |
+| `EasypaisaQR` | 100 | 50,000 |
+| `JazzCash` | 100 | 50,000 |
+| `JazzCashTillID` | 100 | 50,000 |
+| `JazzCashQR` | 100 | 50,000 |
 | `BankAccount` | 300 | 50,000 |
 
 A `BankAccount` deposit has a limit of its own, like every other method. An amount outside it is refused with the same `422` and the code `order.amountOutOfRange`, for example `BankAccount deposits must be between 300 and 50,000 PKR. The requested amount is 299 PKR.`
@@ -107,10 +109,11 @@ A withdrawal's limit is set by the provider of the customer's wallet. A `BankAcc
 
 | Provider | `walletType` | Minimum (PKR) | Maximum (PKR) |
 |----------|--------------|---------------|---------------|
-| Easypaisa | `Easypaisa`, `EasypaisaTillID` | 500 | 50,000 |
-| JazzCash | `JazzCash` | 500 | 50,000 |
+| Easypaisa | `Easypaisa`, `EasypaisaTillID` | 100 | 50,000 |
+| JazzCash | `JazzCash` | 100 | 500,000 |
+| Bank | `BankAccount` | 1,000 | 1,000,000 |
 
-A `BankAccount` withdrawal has no amount limit unless C2C sets a minimum or maximum for it. A limit C2C sets applies to orders accepted after the change, and an amount outside it is refused with `422`, `order.amountOutOfRange` and a message such as `BankAccount withdrawals must be between 500 and 50,000 PKR. The requested amount is 499 PKR.`
+An amount outside a withdrawal limit is refused with `422` and the code `order.amountOutOfRange`, with a message such as `BankAccount withdrawals must be between 1,000 and 1,000,000 PKR. The requested amount is 999 PKR.`
 
 ### When an amount is outside the limit
 
@@ -118,14 +121,13 @@ Creating the order is refused with `422` and the code `order.amountOutOfRange`. 
 
 ```json
 {
-  "error": "JazzCash deposits must be between 1,000 and 50,000 PKR. The requested amount is 500 PKR.",
+  "error": "JazzCash deposits must be between 100 and 50,000 PKR. The requested amount is 99 PKR.",
   "code": "order.amountOutOfRange"
 }
 ```
 
 - Check the amount against the tables above before you create an order, and branch on `code` when the API refuses one. The `error` text states the limit in force and the amount you sent.
-- A deposit below 1,000 PKR can still be collected on a Till ID, QR or Bank Account method, whose minimum is 300 PKR.
-- The message of a withdrawal names the provider, for example `Easypaisa withdrawals must be between 500 and 50,000 PKR. The requested amount is 499 PKR.`
+- The message of a withdrawal names the provider, for example `Easypaisa withdrawals must be between 100 and 50,000 PKR. The requested amount is 99 PKR.`
 - C2C can change these limits. An order that was already accepted isn't affected: it keeps its payment method, and a retry with its `Idempotency-Key` returns the original order.
 
 On the [hosted payment page](/guides/hosted-payment-page) a customer who chooses the method themselves is only offered the methods whose limit covers the order amount. The method you requested when you created the order always stays available to them.

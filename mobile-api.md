@@ -842,7 +842,8 @@ acknowledge it** (and do not de-duplicate by its id). `payload` is a JSON object
 ```
 
 `change` is `Approved`, `Rejected`, `Held`, `HoldReleased`, `Deactivated`, `Reactivated`, `SwitchedOn` or
-`SwitchedOff` (the last two when an admin flips the switch, sent for each account the change touched), or
+`SwitchedOff` (the last two when an admin flips the switch, sent for each account the change touched), `CategoryChanged`
+(staff confirmed or changed the account's [category](#account-category)), or
 `SwitchedOnByMember` / `SwitchedOffByMember` when the member switched the account themselves, in any app. A member's
 switch-on sends one event, for the account switched on; the accounts it switched off get none, so reload the whole list
 on every `PaymentAccountUpdated`. Treat an unknown `change` as "the account was updated". `message`
@@ -1114,6 +1115,9 @@ Every new or amended account is `Pending` until an admin approves it. Approval d
 | `bankName` | Bank accounts: the bank the account is with, e.g. `"Meezan Bank"`. `null` for every wallet account |
 | `hasQrImage` | QR accounts: whether a QR code image is stored (`false` for every other type). Fetch it from [Get Payment Account QR Image](#get-payment-account-qr-image) |
 | `qrImageUploadedAt` | When the stored QR code was uploaded; `null` without one |
+| `accountCategory` | The [category](#account-category) staff confirmed ([`AccountCategory`](#accountcategory)); the only one the platform uses. `null` until confirmed, and always `null` on types without categories |
+| `declaredCategory` | The category the member declared when adding or updating the account; `null` when none. Staff confirm it, so it can differ from `accountCategory` |
+| `accountCategoryLabel` | Display name of `accountCategory`, e.g. `"Easypaisa Business"` or `"Mashreq"`; `null` until confirmed |
 | `status` | The approval state: [`PaymentAccountStatus`](#paymentaccountstatus) |
 | `isActive` | The member's own receive-deposits switch (meaningful once `status` is `Approved`) |
 | `effectiveStatus` | **Backend-computed** state to display: [`PaymentAccountEffectiveStatus`](#paymentaccounteffectivestatus) |
@@ -1139,7 +1143,8 @@ GET /api/member/payment-account-types
 **Auth**: Bearer JWT required.
 
 The seven account types a member can register, in the order they are offered, with each identifier's label and
-format hint, whether the type needs a QR code image and whether it needs the name of a bank.
+format hint, whether the type needs a QR code image, whether it needs the name of a bank and which
+[account categories](#account-category) it has.
 
 **Response 200**
 ```json
@@ -1153,7 +1158,12 @@ format hint, whether the type needs a QR code image and whether it needs the nam
       "identifierLabel": "Account number",
       "identifierHint": "Enter the 11-digit mobile account number, for example 03001234567.",
       "requiresQrImage": false,
-      "requiresBankName": false
+      "requiresBankName": false,
+      "categories": [
+        { "value": "Personal", "label": "Personal", "isSubWallet": false },
+        { "value": "Business", "label": "Business", "isSubWallet": false }
+      ],
+      "automaticCategory": null
     },
     {
       "provider": "JazzCash",
@@ -1163,7 +1173,11 @@ format hint, whether the type needs a QR code image and whether it needs the nam
       "identifierLabel": "Till ID",
       "identifierHint": "A Till ID is 4 to 12 digits, numbers only.",
       "requiresQrImage": false,
-      "requiresBankName": false
+      "requiresBankName": false,
+      "categories": [
+        { "value": "Business", "label": "Business", "isSubWallet": false }
+      ],
+      "automaticCategory": "Business"
     },
     {
       "provider": "JazzCash",
@@ -1173,7 +1187,15 @@ format hint, whether the type needs a QR code image and whether it needs the nam
       "identifierLabel": "Wallet number or Till ID of the QR",
       "identifierHint": "Enter the wallet number (11 digits, for example 03001234567) or the Till ID (4 to 12 digits) the QR code belongs to.",
       "requiresQrImage": true,
-      "requiresBankName": false
+      "requiresBankName": false,
+      "categories": [
+        { "value": "Personal", "label": "Personal", "isSubWallet": false },
+        { "value": "Business", "label": "Business", "isSubWallet": false },
+        { "value": "Mashreq", "label": "Mashreq", "isSubWallet": true },
+        { "value": "Dost", "label": "Dost", "isSubWallet": true },
+        { "value": "Aik", "label": "AIK", "isSubWallet": true }
+      ],
+      "automaticCategory": null
     },
     {
       "provider": "Easypaisa",
@@ -1183,7 +1205,12 @@ format hint, whether the type needs a QR code image and whether it needs the nam
       "identifierLabel": "Account number",
       "identifierHint": "Enter the 11-digit mobile account number, for example 03001234567.",
       "requiresQrImage": false,
-      "requiresBankName": false
+      "requiresBankName": false,
+      "categories": [
+        { "value": "Personal", "label": "Personal", "isSubWallet": false },
+        { "value": "Business", "label": "Business", "isSubWallet": false }
+      ],
+      "automaticCategory": null
     },
     {
       "provider": "Easypaisa",
@@ -1193,7 +1220,11 @@ format hint, whether the type needs a QR code image and whether it needs the nam
       "identifierLabel": "Till ID",
       "identifierHint": "A Till ID is 4 to 12 digits, numbers only.",
       "requiresQrImage": false,
-      "requiresBankName": false
+      "requiresBankName": false,
+      "categories": [
+        { "value": "Business", "label": "Business", "isSubWallet": false }
+      ],
+      "automaticCategory": "Business"
     },
     {
       "provider": "Easypaisa",
@@ -1203,7 +1234,15 @@ format hint, whether the type needs a QR code image and whether it needs the nam
       "identifierLabel": "Wallet number or Till ID of the QR",
       "identifierHint": "Enter the wallet number (11 digits, for example 03001234567) or the Till ID (4 to 12 digits) the QR code belongs to.",
       "requiresQrImage": true,
-      "requiresBankName": false
+      "requiresBankName": false,
+      "categories": [
+        { "value": "Personal", "label": "Personal", "isSubWallet": false },
+        { "value": "Business", "label": "Business", "isSubWallet": false },
+        { "value": "Mashreq", "label": "Mashreq", "isSubWallet": true },
+        { "value": "Dost", "label": "Dost", "isSubWallet": true },
+        { "value": "Aik", "label": "AIK", "isSubWallet": true }
+      ],
+      "automaticCategory": null
     },
     {
       "provider": "Bank",
@@ -1213,7 +1252,9 @@ format hint, whether the type needs a QR code image and whether it needs the nam
       "identifierLabel": "Account number",
       "identifierHint": "Enter the bank account number or IBAN: 8 to 34 letters and digits.",
       "requiresQrImage": false,
-      "requiresBankName": true
+      "requiresBankName": true,
+      "categories": null,
+      "automaticCategory": null
     }
   ]
 }
@@ -1223,6 +1264,11 @@ The app keeps a built-in copy of these seven (`FALLBACK_ACCOUNT_TYPES`) for when
 `requiresQrImage` is `true` the add-account form shows the "Upload QR code" control and sends `qrImageBase64`. When
 `requiresBankName` is `true` (the Direct Bank Account only) the form shows a "Bank name" field and sends `bankName`,
 and labels the holder name "Account title".
+
+| Field | |
+|---|---|
+| `categories` | The [account categories](#account-category) a member can declare on this type, in the order to show them: `{ value, label, isSubWallet }` with `value` an [`AccountCategory`](#accountcategory). `null` when the type has none (the Direct Bank Account). `isSubWallet` marks a bank wallet (Mashreq, Dost, AIK) rather than the provider's own account |
+| `automaticCategory` | The category every account of this type has, so the app does not ask: `Business` for a Till ID. `null` when the member declares it |
 
 ---
 
@@ -1291,6 +1337,7 @@ MemberId is derived from JWT — do not send it in the body.
 | `accountHolderName` | Required, at most 200 characters. For a bank account: the account title |
 | `bankName` | **Bank account only — required.** The name of the bank the account is with, e.g. `Meezan Bank`, at most 100 characters. Ignored for every other type |
 | `orderLimit` / `amountLimit` / `limitPeriod` | The new account's [receive limits](#receive-limits) (`0` = no limit; period `Daily` when left out). The member app always asks for them. Left out (older apps), the account has no limits yet and asks for them before it is switched on. Ignored by [Update Payment Account](#update-payment-account) |
+| `accountCategory` | Optional. The [category](#account-category) the member declares: an [`AccountCategory`](#accountcategory) valid for the type (see `categories` in [List Registrable Account Types](#list-registrable-account-types)). Staff confirm it. Omitted by older app versions, which is allowed. Send none for a type with `automaticCategory` or without categories |
 | `qrImageBase64` | **`Qr` only — required when adding.** The QR code image as base64 (a `data:image/…;base64,` prefix is accepted; the app sends the bare base64). JPEG, PNG or WebP, at most 5 MB, at least 200×200 px. Sending it with any other `accountType` is a 400 |
 
 (`walletType` alone is still accepted from older app versions.)
@@ -1309,6 +1356,8 @@ uploading — with the API's own messages — and shows the API's message in the
   - `The image could not be read. Save the QR code from your wallet app again and upload that file.`
   - `No QR code could be found in this picture. Upload the QR code saved from your wallet app as it is, without cropping or editing it.` (the picture opens but no QR code is found in it — most often a code cropped too tightly in the phone's gallery, through its corner squares)
   - `Only a QR account takes a QR code image.` (`qrImageBase64` sent with another `accountType`)
+
+  A category that is not valid for the type is a 400 too, with a message such as `Mashreq is not a category of Easypaisa accounts.`
 
   A bank account without a usable `bankName` is a 400 too:
   - `Enter the name of the bank the account is with, for example Meezan Bank.` (`bankName` missing or blank)
@@ -1343,7 +1392,35 @@ It is required when the account has no stored image (for example an account bein
 
 **Response 200** — Updated account  
 **Response 400** — Same validation as adding  
-**Response 409** — The account is on hold (the hold message), or it has orders in progress
+**Response 409** — The account is on hold (the hold message), or it has orders in progress, or the member declares a different `accountCategory` than the one staff confirmed without changing the account's details: `Staff confirmed this account's category. Change the account details to declare another.`
+
+**Category on update.** Declaring a category on an approved account that staff have not yet classified keeps the
+approval (nothing else changes). Once staff confirmed a category, only a change of the account's details (type, number,
+holder, bank name or QR code) lets the member declare another: that change returns the account to `Pending` like any
+other amendment and clears both categories. The confirmed one then becomes the type's automatic category (`Business` for a Till
+ID, otherwise none) and the new declaration is stored.
+
+---
+
+### Account category
+
+Each Easypaisa or JazzCash wallet account has a **category** that tells the platform what kind of account it is. The member
+declares one when adding or updating an account (`accountCategory`), and staff confirm it. Only the confirmed category
+(`accountCategory` on the account) is used when deposits are assigned; the declared one (`declaredCategory`) is the
+member's claim.
+
+| Type | Categories |
+|---|---|
+| JazzCash / Easypaisa account number | `Personal`, `Business` |
+| JazzCash / Easypaisa Till ID | `Business` (automatic: the app does not ask) |
+| JazzCash / Easypaisa QR | `Personal`, `Business`, `Mashreq`, `Dost`, `Aik` |
+| Direct Bank Account | none |
+
+While the platform requires a category, a member whose receiving accounts (those on types that have categories) have
+none confirmed is not given new deposits. In that case the `reason` for not receiving is `ACCOUNT_CATEGORY_NOT_SET`,
+which comes after `WALLET_OFF` among the reasons and before the Collection App build and liveness checks. The app should
+ask the member to declare a category on the account and wait for staff to confirm it. When staff confirm or change a
+category the app is told with `PaymentAccountUpdated` (`change`: `CategoryChanged`).
 
 ---
 
@@ -1831,6 +1908,16 @@ The payment channel of an account or an order. Every registrable account type ha
 | `EasypaisaQR`    | Easypaisa QR | Easypaisa QR | no — deposits only |
 
 The app's withdrawal-request form still offers `Easypaisa`, `JazzCash`, `EasypaisaTillID` and `BankAccount` only.
+
+### `AccountCategory`
+
+| Value | Description |
+|---|---|
+| `Personal` | The provider's own personal account |
+| `Business` | The provider's own business account. Every Till ID is `Business` |
+| `Mashreq` | A Mashreq sub wallet (QR accounts only) |
+| `Dost` | A Dost sub wallet (QR accounts only) |
+| `Aik` | An AIK sub wallet (QR accounts only); shown as "AIK" |
 
 ### `PaymentAccountKind`
 

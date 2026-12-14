@@ -187,9 +187,19 @@ For a [withdrawal](/api-reference/endpoints/create-withdrawal) the page works th
   An account entered on the page is exactly as authoritative as one you send in `customerAccountNumber`: the member (or, for a bank withdrawal, C2C) pays that account. Send the customer to the page only from a session you trust to be theirs.
 </Note>
 
+## Customer support on the page
+
+While the page waits for the payment or for the member's confirmation, it shows **This order closes in mm:ss**: the time left until the deposit is auto-rejected. The line is not shown when auto-reject is off.
+
+When C2C has switched it on, the page of a deposit whose account was shown also offers **Contact support**: while it waits, and after the order was rejected, cancelled or expired. It is first offered a few minutes after the order was created (5 by default), and for 7 days.
+
+The customer picks what went wrong. For a payment they say they sent ("I paid but my balance was not added", a different amount, more than once, deducted but failed) the page asks for the amount, when it was sent and a screenshot; for "I could not pay" or anything else it asks for a description. The order is taken from the link, so the customer cannot raise a request about another order. One request can be open per order.
+
+The request goes to the C2C support team, not to you, and it changes nothing about the order: no status change and no webhook. If the team finds the payment, the order completes through the normal path and you receive `order.completed` as usual. The customer sees the request's number and its progress (Received, Being reviewed, Resolved) on the same page, with the team's answer once it is resolved.
+
 ## Returning the customer to your site
 
-Set `successUrl` and `failureUrl` when you create the [deposit](/api-reference/endpoints/create-deposit) or [withdrawal](/api-reference/endpoints/create-withdrawal). When the order reaches a final status while the customer still has the page open, the page shows the result, then sends the customer back to you after **5 seconds**. A "Return now" link lets them go back straight away.
+Set `successUrl` and `failureUrl` when you create the [deposit](/api-reference/endpoints/create-deposit) or [withdrawal](/api-reference/endpoints/create-withdrawal). When the order reaches a final status while the customer still has the page open, the page shows the result, then sends the customer back to you after **5 seconds**. A "Return now" link lets them go back straight away. On a failed deposit whose page offers **Contact support**, the page waits **20 seconds** instead, and it does not return by itself once the customer has opened the support form or has a request on the page (open, or answered: they may have come back to read the answer); the link is then how they come back.
 
 | Final status | Customer is sent to |
 |--------------|---------------------|

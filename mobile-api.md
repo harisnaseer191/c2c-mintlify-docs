@@ -1307,6 +1307,7 @@ uploading — with the API's own messages — and shows the API's message in the
   - `The image is too small to scan (100×100). Upload the QR code at least 200 pixels wide and high.`
   - `The image is too large (7000×7000). Upload one at most 6000 pixels wide and high.`
   - `The image could not be read. Save the QR code from your wallet app again and upload that file.`
+  - `No QR code could be found in this picture. Upload the QR code saved from your wallet app as it is, without cropping or editing it.` (the picture opens but no QR code is found in it — most often a code cropped too tightly in the phone's gallery, through its corner squares)
   - `Only a QR account takes a QR code image.` (`qrImageBase64` sent with another `accountType`)
 
   A bank account without a usable `bankName` is a 400 too:

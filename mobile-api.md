@@ -1408,7 +1408,9 @@ stored.
 Each Easypaisa or JazzCash wallet account has a **category** that tells the platform what kind of account it is. The member
 declares one when adding or updating an account (`accountCategory`), and staff confirm it. Only the confirmed category
 (`accountCategory` on the account) is used when deposits are assigned; the declared one (`declaredCategory`) is the
-member's claim.
+member's claim. Staff confirm the category, or the platform confirms it from the account's QR code: a merchant QR makes the
+account `Business`, the provider's own QR makes it `Personal`, and a Mashreq or AIK QR makes it that sub wallet (only when
+the member's declaration and the Collection App reader do not point elsewhere).
 
 | Type | Categories |
 |---|---|

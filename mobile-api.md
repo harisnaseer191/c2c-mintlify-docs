@@ -1357,7 +1357,7 @@ uploading — with the API's own messages — and shows the API's message in the
   - `No QR code could be found in this picture. Upload the QR code saved from your wallet app as it is, without cropping or editing it.` (the picture opens but no QR code is found in it — most often a code cropped too tightly in the phone's gallery, through its corner squares)
   - `Only a QR account takes a QR code image.` (`qrImageBase64` sent with another `accountType`)
 
-  A category that is not valid for the type is a 400 too, with a message such as `Mashreq is not a category of Easypaisa accounts.`
+  A category that is not valid for the type is a 400 too, with a message such as `Mashreq is not a category of Easypaisa Account Number accounts.`
 
   A bank account without a usable `bankName` is a 400 too:
   - `Enter the name of the bank the account is with, for example Meezan Bank.` (`bankName` missing or blank)
@@ -1395,10 +1395,11 @@ It is required when the account has no stored image (for example an account bein
 **Response 409** — The account is on hold (the hold message), or it has orders in progress, or the member declares a different `accountCategory` than the one staff confirmed without changing the account's details: `Staff confirmed this account's category. Change the account details to declare another.`
 
 **Category on update.** Declaring a category on an approved account that staff have not yet classified keeps the
-approval (nothing else changes). Once staff confirmed a category, only a change of the account's details (type, number,
+approval (nothing else changes), and is accepted even while the account has orders in progress. Once staff confirmed a category, only a change of the account's details (type, number,
 holder, bank name or QR code) lets the member declare another: that change returns the account to `Pending` like any
-other amendment and clears both categories. The confirmed one then becomes the type's automatic category (`Business` for a Till
-ID, otherwise none) and the new declaration is stored.
+other amendment and clears both categories. The confirmed category is then reset to the type's automatic one: `Business`
+for a Till ID; every other type has no automatic category, so it stays unset until staff confirm one. The new declaration is
+stored.
 
 ---
 
